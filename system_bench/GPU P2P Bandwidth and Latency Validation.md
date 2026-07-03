@@ -1,4 +1,6 @@
-# GPU P2P Bandwidth & Latency Benchmark
+# GPU P2P Bandwidth & Latency validation
+
+## NOTE: It is a validation method. not a performance report. This system is not optimized
 
 Date: 2026-07-03
 
