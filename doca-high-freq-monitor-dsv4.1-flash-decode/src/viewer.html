@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EP16 | ConnectX-8 replay traffic</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182835;background:#f1f5f7;font:16px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1100px;margin:auto;padding:22px}header{background:#142839;color:white;border-bottom:4px solid #83be27}
+h1,h2,p{margin:0 0 8px}h1{font-size:28px}h2{font-size:18px}header p{color:#cbdce8}
+nav,section{background:white;border:1px solid #dbe3e8;border-radius:9px;padding:17px;margin-bottom:15px}
+nav,.legend{display:flex;flex-wrap:wrap;gap:15px}select{font:inherit;padding:6px;border:1px solid #8ba3b4;background:white;border-radius:4px;display:block}
+label,small,#meta{font-size:14px}#meta{margin-bottom:12px}svg{display:block;width:100%;height:auto}text{font:14px system-ui;fill:#526b78}
+.legend span{border-left:4px solid;padding:2px 8px;font-size:14px}.hint{color:#516473;font-size:14px}
+</style><header><div><h1>EP16 · PCIe and network traffic</h1><p>ConnectX-8 · Raplab · Full replay capture</p></div></header>
+<main><nav><label>Capture<select id="label"></select></label><label>Host<select id="host"></select></label><label>Adapter and GPUs<select id="pf"></select></label></nav>
+<div id="meta"></div><div id="charts"></div>
+<p class="hint">Each point is the counter change in the displayed units divided by elapsed device time for a display bin. Legend values are averages over the entire capture. Time starts at the first sample on the selected adapter. Clocks on different adapters are independent. The capture window is controlled by the client.</p>
+<p class="hint">PCIe totals include transaction overhead. Calibrated links use four bytes per count. Other adapters show raw Gcount/s. GPU and network rates describe different parts of the path and should not be added together.</p></main>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const palette=['#006b9b','#bc4e12','#278254','#906300'];
+function select(name,format){
+ for(const val of new Set(data.map(row=>row[name]))){
+  const row=data.find(r=>r[name]===val);
+  $(name).add(new Option(format?format(row):val,val));
+ }
+ $(name).onchange=render;
+}
+function chart(row,title,values,unit="GB/s"){
+ const section=document.createElement('section'), max=Math.max(1,Math.ceil(Math.max(...values.flatMap(v=>v.y))*1.04)), tmax=row.x.at(-1);
+ const X=t=>70+t/tmax*885,Y=v=>217-192*v/max;
+ let svg='<svg role="img" viewBox="0 0 1000 265" aria-label="'+title+' rate in '+unit+'"><text x="8" y="15">'+unit+'</text>';
+ for(let i=0;i<=4;i++){
+  const v=i*max/4,y=Y(v);
+  svg+='<path stroke="#dce6eb" d="M70 '+y+'H955"/><text x="61" y="'+(y+5)+'" text-anchor="end">'+Number(v.toFixed(2))+'</text>';
+ }
+ for(let i=0;i<=6;i++){
+  const t=i*tmax/6;
+  svg+='<text x="'+X(t)+'" y="236" text-anchor="middle">'+(t/1000).toFixed(2)+'</text>';
+ }
+ svg+='<text x="510" y="260" text-anchor="middle">Seconds from capture start</text>';
+ let legend='';
+ values.forEach((v,i)=>{
+  const color=v.reason?'#88959d':palette[i];
+  if(v.y.length){
+   let line=v.y.map((y,j)=>X((row.x[j]+row.x[j+1])/2).toFixed(2)+','+Y(y).toFixed(2)).join(' ');
+   svg+='<polyline fill="none" stroke="'+color+'" stroke-width="1.7" points="'+line+'"/>';
+  }
+  legend+='<span style="border-color:'+color+'">'+v.name+' · <b>'+(v.reason||v.avg.toFixed(3)+' '+unit)+'</b></span>';
+ });
+ section.innerHTML='<h2>'+title+'</h2>'+svg+'</svg><div class="legend">'+legend+'</div>';
+ $('charts').appendChild(section);
+}
+function render(){
+ const row=data.find(r=>['label','host','pf'].every(k=>r[k]===$(k).value));
+ $('meta').textContent=row.bdf+' · FW '+row.fw+' · '+row.n.toLocaleString()+' samples · '+Number(row.ms).toFixed(4)+' ms mean interval · '+row.stride+' intervals per display bin · '+row.status;
+ $('charts').replaceChildren();
+ chart(row,'GPU-facing PCIe total',row.series.slice(-4),row.calibrated?'GB/s':'Gcount/s');
+ if(row.payload) chart(row,'PCIe payload · diagnostic only',row.series.slice(0,4));
+ chart(row,'Physical network ports',row.series.slice(-8,-4));
+
+}
+select('label');select('host');select('pf',row=>row.pf+' · '+row.series.at(-4).name.split(' →')[0]+' and '+row.series.at(-2).name.split(' →')[0]);render();
+</script></html>

@@ -1,0 +1,2 @@
+perfetto==0.60.0
+protobuf==7.37.1

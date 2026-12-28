@@ -1,0 +1,45 @@
+{
+  "bytes_per_count": 4,
+  "devices": [
+    {
+      "host": "R6KD-CX8aaS-GPU-05",
+      "bdf": "0000:03:00.0",
+      "firmware": "40.46.5020"
+    },
+    {
+      "host": "R6KD-CX8aaS-GPU-05",
+      "bdf": "0000:73:00.0",
+      "firmware": "40.46.5020"
+    },
+    {
+      "host": "R6KD-CX8aaS-GPU-05",
+      "bdf": "0000:83:00.0",
+      "firmware": "40.46.5020"
+    },
+    {
+      "host": "R6KD-CX8aaS-GPU-05",
+      "bdf": "0000:f3:00.0",
+      "firmware": "40.46.5020"
+    },
+    {
+      "host": "R6KD-CX8aaS-GPU-06",
+      "bdf": "0000:03:00.0",
+      "firmware": "40.46.5020"
+    },
+    {
+      "host": "R6KD-CX8aaS-GPU-06",
+      "bdf": "0000:73:00.0",
+      "firmware": "40.46.5020"
+    },
+    {
+      "host": "R6KD-CX8aaS-GPU-06",
+      "bdf": "0000:83:00.0",
+      "firmware": "40.46.5020"
+    },
+    {
+      "host": "R6KD-CX8aaS-GPU-06",
+      "bdf": "0000:f3:00.0",
+      "firmware": "40.46.5020"
+    }
+  ]
+}
