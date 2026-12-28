@@ -2,20 +2,21 @@
 
 Monitor GPU PCIe and network bandwidth during SGLang EP16 staged decode with ConnectX-8 DOCA Telemetry Diag.
 
-[Design and measurement boundaries](docs/DESIGN.md) · [Smoke results](data/four-counter-smoke/RESULTS.md) · [EP16 validation](data/ep16-calibrated/RESULTS.md) · [Calibration results](data/calibration-validation/CALIBRATION.md) · [Calibrated EP16 timeline](data/ep16-calibrated/timeline.html)
+[Design and measurement boundaries](docs/DESIGN.md) · [Calibrated EP16 timeline](data/ep16-decode-8k-1k-c16-c64-c512/timeline.html) · [Perfetto traces](data/ep16-decode-8k-1k-c16-c64-c512/perfetto/)
 
 The monitor runs on Raplab 10.6.142.5 and 10.6.142.6. Each CX8 records exactly four counter types. The two GPU-facing PCIe totals are `pcie_link_inbound_bytes` and `pcie_link_outbound_bytes`. The two physical network totals are `port_rx_bytes` and `port_tx_bytes`. Sampling is hardware timed at 1 ms. The collector retrieves samples every 500 ms. SGLang needs no changes. The code assumes four dual-port CX8 devices and eight GPUs per host. The two hosts need compatible DOCA libraries and the same executable ABI.
 
 ## Project layout
 
-Run commands from the project root. Existing captures and reports are under [data](data/).
+Run commands from the project root. New captures use `data/`. The published archive contains six Perfetto traces and two self-contained HTML timelines. Git ignores new captures by default.
 
 | Directory | Contents |
 |---|---|
 | [src/](src/) | DOCA collector, GPUDirect probe, Python commands, benchmark integration and HTML viewer template |
 | [docs/](docs/) | [Monitor design, calibration and clock alignment](docs/DESIGN.md) |
 | [config/](config/) | [Raplab device and firmware calibration](config/raplab.json) |
-| [data/](data/) | Private run directories with raw captures, logs, reports, HTML timelines and Perfetto traces |
+| `data/` | Working directory created for new runs |
+| [data/ep16-decode-8k-1k-c16-c64-c512/](data/ep16-decode-8k-1k-c16-c64-c512/) | Raplab EP16 real decode, 8,192 input and 1,024 output tokens, GPI W4A8 |
 | [tests/](tests/) | Python regression tests and the optional browser check |
 | build/ | Compiled collector and calibration probe |
 | .perfetto-deps/ | Optional local Perfetto packages and Trace Processor |
@@ -115,30 +116,30 @@ The CSV order for GPU link 0 and 1 comes from the links array in each adapter's 
 
 ## Perfetto traces
 
-Open the [six-replay trace index](data/ep16-calibrated/perfetto/index.md). In [Perfetto](https://ui.perfetto.dev), select **Open trace file** and choose a local .pftrace file. For example, start with [C64 replay 2](data/ep16-calibrated/perfetto/0003-8192-c64-r2.pftrace). Expand the host and CX8 groups. A search for `R08 GPU0` locates rank 8 on the worker. The 64 tracks retain the original 1 ms intervals.
+Open the [trace folder](data/ep16-decode-8k-1k-c16-c64-c512/perfetto/). In [Perfetto](https://ui.perfetto.dev), select **Open trace file** and choose a local .pftrace file. For example, start with [C64 replay 2](data/ep16-decode-8k-1k-c16-c64-c512/perfetto/0003-8192-c64-r2.pftrace). Expand the host and CX8 groups. A search for `R08 GPU0` locates rank 8 on the worker. The 64 tracks retain the original 1 ms intervals.
 
 | Tracks | Labels and interpretation |
 |---|---|
 | 32 GPU PCIe | Rank 0–7 on .5 and 8–15 on .6 in this launch. TX leaves the GPU and RX enters the GPU. Both include PCIe overhead. |
 | 32 network | RX and TX on 16 physical ports, identified by host, PF0 and local port. A port can serve multiple GPUs. |
 
-The measurements cover the entire monitored replay. Each adapter's capture slice bounds its valid readings. Use [alignment.csv](data/ep16-calibrated/perfetto/alignment.csv) and the [clock model](docs/DESIGN.md#clock-model) before comparing timing across devices. The archived traces use approximate relative starts. New captures use software estimates. Neither method establishes sub-millisecond ordering.
+The measurements cover the entire monitored replay. Each adapter's capture slice bounds its valid readings. For new captures, consult `perfetto/alignment.csv` and the [clock model](docs/DESIGN.md#clock-model) before comparing timing across devices. The archived traces use approximate relative starts. New captures use software estimates. Neither method establishes sub-millisecond ordering.
 
-Install the exporter dependencies once on the reporting host. The collector and worker need no additional packages. With dependencies installed, `report.py` exports traces automatically for complete calibrated captures. To export an existing capture independently, run the following commands.
+Install the exporter dependencies once on the reporting host. The collector and worker need no additional packages. With dependencies installed, `report.py` exports traces automatically for complete calibrated captures. The export, verification and timeline commands below require a run with its raw CSVs. Set `$run` to that run directory. The published archive is for viewing only. Download `timeline.html` and open it in a browser to view the calibrated data offline.
 
 ```bash
 cd /root/xuyj/all/doca-high-freq-monitor-dsv4.1-flash-decode
 python3 -m pip install --target .perfetto-deps -r requirements-perfetto.txt
-python3 src/export_perfetto.py data/ep16-calibrated
+python3 src/export_perfetto.py "$run"
 ```
 
 The perfetto directory contains one trace per monitored replay, index.md, manifest.json with track names and interval counts, and alignment.csv. Controls with the monitor off have no trace. The JSON file describes the tracks. Open the binary .pftrace file in Perfetto.
 
-Optional validation reads the files locally with Trace Processor. The first command downloads the pinned processor if needed. The check verifies track labels, counts, duration, units, import errors and time-weighted mean GB/s against the GPU and port CSVs. It writes [verified.csv](data/ep16-calibrated/perfetto/verified.csv).
+Optional validation reads the files locally with Trace Processor. The first command downloads the pinned processor if needed. The check verifies track labels, counts, duration, units, import errors and time-weighted mean GB/s against the GPU and port CSVs. It writes `perfetto/verified.csv` in the run directory.
 
 ```bash
 shell=$(HOME="$PWD/.perfetto-deps" PYTHONPATH=.perfetto-deps python3 -c 'from perfetto.trace_processor.platform import PlatformDelegate; print(PlatformDelegate().get_shell_path(None))' | tail -n 1)
-python3 src/verify_perfetto.py data/ep16-calibrated "$shell"
+python3 src/verify_perfetto.py "$run" "$shell"
 ```
 
 ## Interactive time series
@@ -146,10 +147,10 @@ python3 src/verify_perfetto.py data/ep16-calibrated "$shell"
 After running report.py, build a self-contained HTML viewer. It runs offline and reads no external assets.
 
 ```bash
-python3 src/timeline.py data/ep16-calibrated
+python3 src/timeline.py "$run"
 ```
 
-Open [the EP16 viewer](data/ep16-calibrated/timeline.html). Choose a replay, host and CX8. The upper chart shows the two GPU-facing paths. The last chart shows both physical network ports. New captures show two charts. Older archives may also show a payload chart. Uncalibrated devices show total rates in Gcount/s. The viewer combines adjacent original samples into at most 800 display intervals per trace. Each bin retains the total byte count divided by its actual duration. The original 1 ms readings stay in CSV. Time zero is local to the selected adapter. The device RTC is independent of the server's decode timing.
+Open [the calibrated EP16 viewer](data/ep16-decode-8k-1k-c16-c64-c512/timeline.html) for bandwidth in GB/s. The [original uncalibrated timeline](data/ep16-decode-8k-1k-c16-c64-c512/timeline-uncalibrated.html) covers the same six replays. Choose a replay, host and CX8. The upper chart shows the two GPU-facing paths. The last chart shows both physical network ports. New captures show two charts. Older archives may also show a payload chart. Uncalibrated devices show total rates in Gcount/s. The viewer combines adjacent original samples into at most 800 display intervals per trace. Each bin retains the total byte count divided by its actual duration. The original 1 ms readings stay in CSV. Time zero is local to the selected adapter. The device RTC is independent of the server's decode timing.
 
 ## Verified PCIe mapping on both hosts
 
@@ -178,6 +179,6 @@ python3 src/fit.py data/fit-02 data/check-02
 cat data/check-02/CALIBRATION.md
 ```
 
-Read the [measured calibration](data/calibration-validation/CALIBRATION.md), [size comparison](data/calibration-validation/by-size.csv) and [GPU fits](data/calibration-validation/per-gpu.csv). The conversion is gated by hostname, PF0 address and firmware. Check these after hardware changes. The idle subtraction is used only in the calibration experiment. A production trace includes all measured traffic.
+The holdout directory contains `CALIBRATION.md`, `by-size.csv` and `per-gpu.csv`. The conversion is gated by hostname, PF0 address and firmware. Check these after hardware changes. The idle subtraction is used only in the calibration experiment. A production trace includes all measured traffic.
 
-Use `python3 -B src/reprocess.py data/ep16-01 data/ep16-reprocessed` to recompute an existing EP16 report in a new directory without launching inference. Preserve the source directory because the new directory links to its raw captures and benchmark records. The example [calibrated EP16 results](data/ep16-calibrated/RESULTS.md) use the original 12 replays. Their timing and acceptance metrics are unchanged.
+Use `python3 -B src/reprocess.py "$run" data/ep16-reprocessed` to recompute an existing EP16 report in a new directory without launching inference. Preserve the source directory because the new directory links to its raw captures and benchmark records.

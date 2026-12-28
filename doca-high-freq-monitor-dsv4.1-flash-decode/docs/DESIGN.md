@@ -70,7 +70,7 @@ Network GB/s      = sum(network deltas) / sum(elapsed ns)
 
 Calculate each direction independently. Averages use the entire capture duration. P90 uses the distribution of individual interval rates. PCIe totals include transaction overhead. They cannot isolate application payload or the traffic from an individual kernel.
 
-The [calibration experiment](../data/calibration-validation/CALIBRATION.md) measured 4.00022 bytes per inbound count and 3.99999 per outbound count. Only apply the four-byte conversion when the hostname, adapter BDF and firmware match [raplab.json](../config/raplab.json). For an unmatched device, retain raw PCIe counts and report Gcount/s. Network port counters already count bytes.
+The calibration experiment measured 4.00022 bytes per inbound count and 3.99999 per outbound count. Only apply the four-byte conversion when the hostname, adapter BDF and firmware match [raplab.json](../config/raplab.json). For an unmatched device, retain raw PCIe counts and report Gcount/s. Network port counters already count bytes.
 
 The PCIe totals can wrap multiple times within one 500 ms retrieval period. Correct the delta between adjacent hardware samples before summing. The analyzer accepts a 32-bit rollover only for positive intervals up to 1.5 ms with an unsigned difference at most 2²⁶ counts. These limits come from the Raplab measurements. A decrease in a network byte counter invalidates its rate.
 
@@ -90,9 +90,9 @@ The PCIe totals can wrap multiple times within one 500 ms retrieval period. Corr
 
 ## Compatibility and validation evidence
 
-The [two-host smoke test](../data/four-counter-smoke/RESULTS.md) used the four-counter collector. Two cycles produced 16 adapter traces and 40,048 samples with no gaps or skipped reads. The [viewer](../data/four-counter-smoke/timeline.html) has one PCIe chart and one network chart per adapter.
+The two-host smoke test used the four-counter collector. Two cycles produced 16 adapter traces and 40,048 samples with no gaps or skipped reads. The viewer has one PCIe chart and one network chart per adapter.
 
-The original [EP16 validation](../data/ep16-calibrated/RESULTS.md) also collected payload-only selectors. One stayed flat on 2 of 16 GPUs and the other on all 16. The offline reader still accepts those archived files. New captures cannot enable those selectors. The original benchmark timing comparison belongs to that earlier capture configuration.
+The original [EP16 validation](../data/ep16-decode-8k-1k-c16-c64-c512/timeline.html) also collected payload-only selectors. One stayed flat on 2 of 16 GPUs and the other on all 16. The offline reader still accepts those archived files. New captures cannot enable those selectors. The original benchmark timing comparison belongs to that earlier capture configuration.
 
 ## Perfetto export and time alignment
 
@@ -115,4 +115,4 @@ Use the traces to compare sustained bandwidth and bursts. Avoid inferring sub-mi
 
 ### Validation
 
-Perfetto Trace Processor v60.0 imported [six archived EP16 traces](../data/ep16-calibrated/perfetto/verified.csv) and [two new passive smoke traces](../data/perfetto-smoke-01/perfetto/verified.csv). Each had 64 counter tracks and all eight capture slices. The six EP16 files contain 8,334,816 rate observations. Every track's duration and interval count matched the audited CSVs. The maximum time-weighted mean difference was below 6 × 10⁻¹⁵ GB/s. Across the two passive cycles the estimated device offset windows had half-widths of 0.48–2.17 ms, even though the sample period was about 1 ms. This test validates data collection and export. It does not measure the change in inference overhead.
+Perfetto Trace Processor v60.0 imported [six archived EP16 traces](../data/ep16-decode-8k-1k-c16-c64-c512/perfetto/) and two passive smoke traces. Each had 64 counter tracks and all eight capture slices. The six EP16 files contain 8,334,816 rate observations. Every track's duration and interval count matched the audited CSVs. The maximum time-weighted mean difference was below 6 × 10⁻¹⁵ GB/s. Across the two passive cycles the estimated device offset windows had half-widths of 0.48–2.17 ms, even though the sample period was about 1 ms. This test validates data collection and export. It does not measure the change in inference overhead.
